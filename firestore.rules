@@ -1,0 +1,448 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'desuaza7@gmail.com';
+    }
+
+    function userDocExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function getUserRole(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+
+    function getUserActive(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.isActive;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() &&
+        userDocExists(request.auth.uid) &&
+        getUserRole(request.auth.uid) == 'admin' &&
+        getUserActive(request.auth.uid) == true
+      );
+    }
+
+    function isPedagang() {
+      return isVerified() &&
+        userDocExists(request.auth.uid) &&
+        getUserRole(request.auth.uid) == 'pedagang' &&
+        getUserActive(request.auth.uid) == true;
+    }
+
+    function isDriver() {
+      return isVerified() &&
+        userDocExists(request.auth.uid) &&
+        getUserRole(request.auth.uid) == 'driver' &&
+        getUserActive(request.auth.uid) == true;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUser(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'requestedRole', 'phone',
+          'shopName', 'vehicleInfo', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'requestedRole', 'phone',
+          'shopName', 'shopAddress', 'shopCoords', 'vehicleInfo', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.role in ['admin', 'pedagang', 'driver', 'pembeli'] &&
+        data.requestedRole in ['none', 'pedagang', 'driver'] &&
+        data.phone is string && data.phone.size() <= 25 &&
+        data.shopName is string && data.shopName.size() <= 80 &&
+        (!('shopAddress' in data) || (data.shopAddress is string && data.shopAddress.size() <= 200)) &&
+        (!('shopCoords' in data) || (data.shopCoords is string && data.shopCoords.size() <= 60)) &&
+        data.vehicleInfo is string && data.vehicleInfo.size() <= 60 &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'merchantId', 'merchantName', 'merchantLocation', 'name', 'category',
+          'price', 'stock', 'unit', 'rating', 'soldCount', 'description',
+          'imageUrl', 'isFeatured', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'merchantId', 'merchantName', 'merchantLocation', 'merchantCoords', 'name', 'category',
+          'price', 'stock', 'unit', 'rating', 'soldCount', 'description',
+          'imageUrl', 'isFeatured', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.merchantId) &&
+        data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 80 &&
+        data.merchantLocation is string && data.merchantLocation.size() >= 1 && data.merchantLocation.size() <= 200 &&
+        (!('merchantCoords' in data) || (data.merchantCoords is string && data.merchantCoords.size() <= 60)) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.category in ['kopi', 'makanan', 'kerajinan'] &&
+        data.price is number && data.price >= 0 && data.price <= 100000000 &&
+        data.stock is number && data.stock >= 0 && data.stock <= 100000 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.soldCount is string && data.soldCount.size() <= 20 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 400 &&
+        data.imageUrl is string && data.imageUrl.size() <= 50000 &&
+        data.isFeatured is bool &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderCode', 'customerId', 'customerName', 'customerPhone', 'deliveryAddress',
+          'productId', 'productName', 'quantity', 'unitPrice', 'deliveryFee',
+          'totalAmount', 'merchantId', 'merchantName', 'driverId', 'driverName',
+          'status', 'paymentMethod', 'notes',
+          'pickupCoords', 'destinationCoords', 'deliveryCoords', 'recipientName',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderCode', 'customerId', 'customerName', 'customerPhone', 'deliveryAddress',
+          'productId', 'productName', 'quantity', 'unitPrice', 'deliveryFee',
+          'totalAmount', 'merchantId', 'merchantName', 'driverId', 'driverName',
+          'status', 'paymentMethod', 'notes',
+          'pickupCoords', 'destinationCoords', 'deliveryCoords', 'recipientName',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.orderCode is string && data.orderCode.size() >= 3 && data.orderCode.size() <= 24 && data.orderCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+        data.customerPhone is string && data.customerPhone.size() <= 25 &&
+        data.deliveryAddress is string && data.deliveryAddress.size() >= 3 && data.deliveryAddress.size() <= 200 &&
+        isValidId(data.productId) &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120 &&
+        data.quantity is number && data.quantity >= 1 && data.quantity <= 1000 &&
+        data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000000 &&
+        data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 1000000 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 1000000000 &&
+        isValidId(data.merchantId) &&
+        data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 80 &&
+        data.driverId is string && data.driverId.size() <= 128 &&
+        (data.driverId == '' || isValidId(data.driverId)) &&
+        data.driverName is string && data.driverName.size() <= 80 &&
+        data.status in ['menunggu', 'diproses', 'siap_antar', 'dikirim', 'selesai', 'dibatalkan'] &&
+        data.paymentMethod in ['COD', 'Transfer', 'QRIS'] &&
+        data.notes is string && data.notes.size() <= 250 &&
+        data.pickupCoords is string && data.pickupCoords.size() <= 60 &&
+        data.destinationCoords is string && data.destinationCoords.size() <= 60 &&
+        data.deliveryCoords is string && data.deliveryCoords.size() <= 60 &&
+        data.recipientName is string && data.recipientName.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDeliverySetting(data) {
+      return data.keys().hasAll(['defaultDeliveryFee', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['defaultDeliveryFee', 'updatedBy', 'updatedAt']) &&
+        data.defaultDeliveryFee is number &&
+        data.defaultDeliveryFee >= 0 &&
+        data.defaultDeliveryFee <= 1000000 &&
+        data.updatedBy is string &&
+        data.updatedBy.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogSetting(data) {
+      return data.keys().hasAll(['hiddenDefaultIds', 'updatedAt']) &&
+        data.keys().hasOnly(['hiddenDefaultIds', 'updatedAt']) &&
+        data.hiddenDefaultIds is list &&
+        data.hiddenDefaultIds.size() <= 100 &&
+        (data.hiddenDefaultIds.size() == 0 || data.hiddenDefaultIds[0] is string) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLocalDriver(data) {
+      return data.keys().hasAll([
+          'name', 'phone', 'plateNumber', 'standbyAddress',
+          'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'phone', 'plateNumber', 'standbyAddress',
+          'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 25 &&
+        data.plateNumber is string && data.plateNumber.size() >= 2 && data.plateNumber.size() <= 24 &&
+        data.standbyAddress is string && data.standbyAddress.size() >= 3 && data.standbyAddress.size() <= 200 &&
+        data.isActive is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Users Collection (PII isolated to Owner or Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isVerified() &&
+        isValidUser(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().email == request.auth.token.email &&
+            incoming().role == 'pembeli' &&
+            incoming().isActive == true
+          )
+        );
+
+      allow update: if isValidId(userId) &&
+        isVerified() &&
+        isValidUser(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'phone', 'shopName', 'shopAddress', 'shopCoords',
+              'vehicleInfo', 'requestedRole', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Products Collection (Public read for active products; write by Admin or owning Pedagang)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (
+        existing().isActive == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().merchantId == request.auth.uid)
+      );
+
+      allow list: if resource.data.isActive == true ||
+        isAdmin() ||
+        (isSignedIn() && resource.data.merchantId == request.auth.uid);
+
+      allow create: if isValidId(productId) &&
+        isVerified() &&
+        isValidProduct(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isPedagang() && incoming().merchantId == request.auth.uid)
+        );
+
+      allow update: if isValidId(productId) &&
+        isVerified() &&
+        isValidProduct(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isPedagang() &&
+            existing().merchantId == request.auth.uid &&
+            incoming().merchantId == existing().merchantId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'merchantName', 'merchantLocation', 'merchantCoords', 'name', 'category',
+              'price', 'stock', 'unit', 'description', 'imageUrl',
+              'isActive', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(productId) && (
+        isAdmin() ||
+        (isPedagang() && existing().merchantId == request.auth.uid)
+      );
+    }
+
+    // Orders Collection (Scoped to Admin, Customer, Merchant, or Driver)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() ||
+        (isSignedIn() && (
+          existing().customerId == request.auth.uid ||
+          existing().merchantId == request.auth.uid ||
+          existing().driverId == request.auth.uid ||
+          (isDriver() && existing().status == 'siap_antar')
+        ))
+      );
+
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.customerId == request.auth.uid ||
+          resource.data.merchantId == request.auth.uid ||
+          resource.data.driverId == request.auth.uid ||
+          (isDriver() && resource.data.status == 'siap_antar')
+        )
+      );
+
+      allow create: if isValidId(orderId) &&
+        isVerified() &&
+        isValidOrder(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().totalAmount == incoming().quantity * incoming().unitPrice + incoming().deliveryFee &&
+        exists(/databases/$(database)/documents/products/$(incoming().productId)) &&
+        (
+          isAdmin() ||
+          (
+            get(/databases/$(database)/documents/products/$(incoming().productId)).data.isActive == true &&
+            incoming().unitPrice == get(/databases/$(database)/documents/products/$(incoming().productId)).data.price &&
+            incoming().merchantId == get(/databases/$(database)/documents/products/$(incoming().productId)).data.merchantId &&
+            (
+              (
+                incoming().customerId == request.auth.uid &&
+                incoming().status == 'menunggu' &&
+                incoming().driverId == '' &&
+                incoming().driverName == ''
+              ) ||
+              (
+                isDriver() &&
+                incoming().customerId == request.auth.uid &&
+                incoming().driverId == request.auth.uid &&
+                incoming().status in ['siap_antar', 'dikirim']
+              )
+            )
+          )
+        );
+
+      allow update: if isValidId(orderId) &&
+        isVerified() &&
+        isValidOrder(incoming()) &&
+        incoming().orderCode == existing().orderCode &&
+        incoming().customerId == existing().customerId &&
+        incoming().merchantId == existing().merchantId &&
+        incoming().productId == existing().productId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'selesai' &&
+            existing().status != 'dibatalkan' &&
+            (
+              // Action 1: Pedagang memproses atau menyiapkan pesanan yang masih menunggu/diproses
+              (
+                isPedagang() &&
+                existing().merchantId == request.auth.uid &&
+                existing().status in ['menunggu', 'diproses'] &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']) &&
+                incoming().status in ['diproses', 'siap_antar', 'dibatalkan']
+              ) ||
+              // Action 2: Driver mengambil pesanan siap_antar, input koordinat, atau menyelesaikan pengantaran
+              (
+                isDriver() &&
+                existing().status in ['siap_antar', 'dikirim'] &&
+                (
+                  (existing().status == 'siap_antar' && existing().driverId == '') ||
+                  existing().driverId == request.auth.uid
+                ) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'driverId', 'driverName', 'status',
+                  'pickupCoords', 'destinationCoords', 'deliveryCoords',
+                  'recipientName', 'notes', 'updatedAt'
+                ]) &&
+                incoming().driverId == request.auth.uid &&
+                (
+                  (existing().status == 'siap_antar' && incoming().status in ['dikirim', 'selesai']) ||
+                  (existing().status == 'dikirim' && incoming().status == 'selesai')
+                )
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Settings Collection (Admin-managed driver delivery fee & deleted/hidden catalog items)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId in ['delivery', 'catalog'];
+      allow create, update: if isValidId(settingId) && (
+        (
+          settingId == 'delivery' &&
+          isAdmin() &&
+          isValidDeliverySetting(incoming()) &&
+          incoming().updatedAt == request.time
+        ) || (
+          settingId == 'catalog' &&
+          (isAdmin() || isPedagang()) &&
+          isValidCatalogSetting(incoming()) &&
+          incoming().updatedAt == request.time
+        )
+      );
+    }
+
+    // Local Drivers Collection (Admin-registered village drivers)
+    match /local_drivers/{driverId} {
+      allow get: if isValidId(driverId) && (isAdmin() || isDriver() || isPedagang());
+      allow list: if isAdmin() || isDriver() || isPedagang();
+
+      allow create: if isValidId(driverId) &&
+        isAdmin() &&
+        isValidLocalDriver(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(driverId) &&
+        isAdmin() &&
+        isValidLocalDriver(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(driverId) && isAdmin();
+    }
+  }
+}

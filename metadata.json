@@ -1,0 +1,6 @@
+{
+  "name": "Belanja UMKM Tugu Selatan",
+  "description": "Katalog produk desa Tugu Selatan: temukan kopi, makanan, dan kerajinan pilihan langsung dari tangan pembuatnya.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

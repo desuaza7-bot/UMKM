@@ -1,0 +1,497 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terdaftar dengan peran RBAC untuk Admin, Pedagang, Driver, atau Pembeli.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID pengguna."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nama tampilan pengguna."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Alamat email Google terverifikasi."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "pedagang", "driver", "pembeli"],
+          "description": "Peran akses pengguna pada platform."
+        },
+        "requestedRole": {
+          "type": "string",
+          "enum": ["none", "pedagang", "driver"],
+          "description": "Permintaan peran saat mendaftar sebagai pedagang atau driver."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 25,
+          "description": "Nomor WhatsApp aktif."
+        },
+        "shopName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nama usaha UMKM jika berperan sebagai pedagang."
+        },
+        "shopAddress": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Alamat lengkap toko atau tempat usaha pedagang."
+        },
+        "shopCoords": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Titik koordinat lokasi toko pedagang (lat, lng)."
+        },
+        "vehicleInfo": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Info kendaraan pengantaran jika berperan sebagai driver."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Status aktif akun."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan akun."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "requestedRole",
+        "phone",
+        "shopName",
+        "vehicleInfo",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Produk UMKM Desa Tugu Selatan yang dipasarkan oleh pedagang.",
+      "type": "object",
+      "properties": {
+        "merchantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik/pedagang produk."
+        },
+        "merchantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nama usaha UMKM pembuat."
+        },
+        "merchantLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Alamat lengkap atau lokasi kampung toko pembuat di Tugu Selatan."
+        },
+        "merchantCoords": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Titik koordinat toko pembuat produk (lat, lng)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nama produk UMKM."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["kopi", "makanan", "kerajinan"],
+          "description": "Kategori produk."
+        },
+        "price": {
+          "type": "number",
+          "description": "Harga satuan dalam Rupiah."
+        },
+        "stock": {
+          "type": "number",
+          "description": "Jumlah stok tersedia."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Satuan kemasan produk."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Rating produk."
+        },
+        "soldCount": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Label jumlah terjual."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400,
+          "description": "Deskripsi ringkas produk."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "Path, URL gambar produk, atau foto terkompresi yang diunggah pedagang."
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Penanda produk unggulan."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Status tampil di etalase."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan data produk."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan produk."
+        }
+      },
+      "required": [
+        "merchantId",
+        "merchantName",
+        "merchantLocation",
+        "name",
+        "category",
+        "price",
+        "stock",
+        "unit",
+        "rating",
+        "soldCount",
+        "description",
+        "imageUrl",
+        "isFeatured",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pesanan pelanggan UMKM dengan pelacakan status pedagang dan pengantaran driver.",
+      "type": "object",
+      "properties": {
+        "orderCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Kode unik pesanan."
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pembuat pesanan."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nama pembeli."
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 25,
+          "description": "Nomor WhatsApp pembeli."
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Alamat pengantaran di wilayah Tugu Selatan/sekitarnya."
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID dokumen produk yang dipesan."
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama produk saat dipesan."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Jumlah unit dipesan."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Harga satuan saat dipesan."
+        },
+        "deliveryFee": {
+          "type": "number",
+          "description": "Ongkos kirim kurir desa."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total tagihan termasuk ongkir."
+        },
+        "merchantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pedagang pengelola produk."
+        },
+        "merchantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nama usaha pedagang."
+        },
+        "driverId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID driver yang mengantar pesanan."
+        },
+        "driverName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nama driver pengantar."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["menunggu", "diproses", "siap_antar", "dikirim", "selesai", "dibatalkan"],
+          "description": "Status alur pesanan."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["COD", "Transfer", "QRIS"],
+          "description": "Metode pembayaran yang disepakati."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 250,
+          "description": "Catatan tambahan pembeli/pedagang/driver."
+        },
+        "pickupCoords": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Titik koordinat lokasi penjemputan barang (lat, lng)."
+        },
+        "destinationCoords": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Titik koordinat tujuan pengantaran customer (lat, lng)."
+        },
+        "deliveryCoords": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Titik koordinat saat driver tiba dan menyerahkan barang ke customer."
+        },
+        "recipientName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nama penerima barang saat pengantaran selesai."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pesanan dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan status pesanan."
+        }
+      },
+      "required": [
+        "orderCode",
+        "customerId",
+        "customerName",
+        "customerPhone",
+        "deliveryAddress",
+        "productId",
+        "productName",
+        "quantity",
+        "unitPrice",
+        "deliveryFee",
+        "totalAmount",
+        "merchantId",
+        "merchantName",
+        "driverId",
+        "driverName",
+        "status",
+        "paymentMethod",
+        "notes",
+        "pickupCoords",
+        "destinationCoords",
+        "deliveryCoords",
+        "recipientName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeliverySetting": {
+      "title": "DeliverySetting",
+      "description": "Pengaturan tarif ongkos kirim driver oleh Admin.",
+      "type": "object",
+      "properties": {
+        "defaultDeliveryFee": {
+          "type": "number",
+          "description": "Tarif ongkos kirim standar driver dalam Rupiah."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Email atau nama Admin yang terakhir mengubah ongkir."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan tarif ongkir."
+        }
+      },
+      "required": ["defaultDeliveryFee", "updatedBy", "updatedAt"]
+    },
+    "CatalogSetting": {
+      "title": "CatalogSetting",
+      "description": "Daftar ID produk bawaan yang dihapus atau disembunyikan oleh Admin/Pedagang agar tidak tampil lagi di katalog website.",
+      "type": "object",
+      "properties": {
+        "hiddenDefaultIds": {
+          "type": "array",
+          "description": "Daftar ID produk katalog awal yang telah dihapus atau dinonaktifkan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan daftar produk tersembunyi."
+        }
+      },
+      "required": ["hiddenDefaultIds", "updatedAt"]
+    },
+    "LocalDriver": {
+      "title": "LocalDriver",
+      "description": "Data driver lokal yang didaftarkan oleh Admin beserta nomor WhatsApp, plat nomor motor, dan alamat standby.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nama lengkap driver lokal."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 25,
+          "description": "Nomor WhatsApp aktif driver lokal."
+        },
+        "plateNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "description": "Plat nomor sepeda motor driver."
+        },
+        "standbyAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Alamat atau lokasi standby pangkalan driver."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Status aktif driver lokal."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID Admin yang mendaftarkan driver."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pendaftaran driver."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir data driver."
+        }
+      },
+      "required": [
+        "name",
+        "phone",
+        "plateNumber",
+        "standbyAddress",
+        "isActive",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Profil pengguna beserta peran akses (Admin, Pedagang, Driver, Pembeli)."
+    },
+    "/products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/Product"
+      },
+      "description": "Katalog produk UMKM yang dikelola oleh Admin dan Pedagang."
+    },
+    "/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Pesanan UMKM beserta status proses pedagang dan pengantaran driver."
+    },
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/DeliverySetting"
+      },
+      "description": "Pengaturan operasional desa termasuk tarif ongkir driver (delivery) dan daftar produk bawaan terhapus (catalog)."
+    },
+    "/local_drivers/{driverId}": {
+      "schema": {
+        "$ref": "#/entities/LocalDriver"
+      },
+      "description": "Daftar driver lokal terdaftar oleh Admin dengan nama, nomor WA, plat nomor motor, dan alamat standby."
+    }
+  }
+}
